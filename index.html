@@ -1,0 +1,926 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ระบบจัดตารางกะทำงานอัตโนมัติรายเดือน</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Sarabun:wght=300;400;600;700&display=swap');
+        body { font-family: 'Sarabun', sans-serif; }
+        .custom-scrollbar::-webkit-scrollbar { height: 8px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: #f1f5f9; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+    </style>
+</head>
+<body class="bg-slate-50 p-4 md:p-8">
+
+    <div id="login-modal" class="fixed inset-0 z-[100] flex items-center justify-center p-4">
+        <div class="absolute inset-0 bg-slate-900/60 backdrop-blur-md"></div>
+        
+        <div class="bg-white rounded-2xl p-6 max-w-sm w-full shadow-2xl relative z-10 border border-slate-100 text-center transform scale-100 transition-all">
+            <div class="w-16 h-16 bg-blue-50 text-blue-600 rounded-2xl flex items-center justify-center text-3xl mx-auto mb-4 shadow-sm animate-pulse">
+                🔒
+            </div>
+            <h3 class="text-xl font-bold text-slate-800 mb-1">ยินดีต้อนรับเข้าสู่ระบบ</h3>
+            <p class="text-slate-500 text-xs mb-5">กรุณากรอกรหัสผ่านเพื่อเข้าใช้งานตารางทำงาน</p>
+            
+            <div class="relative mb-4">
+                <input type="password" id="login-password" placeholder="ระบุรหัสผ่าน..." 
+                       onkeydown="if(event.key === 'Enter') checkPassword()"
+                       class="w-full bg-slate-50 px-4 py-3 pr-10 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all text-center font-medium tracking-wide text-slate-800">
+                <button onclick="togglePasswordVisibility()" type="button" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 focus:outline-none text-sm cursor-pointer p-1" title="ดูรหัสผ่าน">
+                    <span id="eye-icon">👁️</span>
+                </button>
+            </div>
+            
+            <p id="login-error-msg" class="text-xs text-red-500 font-semibold mb-4 hidden animate-shake">❌ รหัสผ่านไม่ถูกต้อง กรุณาลองใหม่อีกครั้ง</p>
+            
+            <button onclick="checkPassword()" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm py-3 rounded-xl shadow-md shadow-blue-500/20 transition active:scale-[0.98] cursor-pointer">
+                เข้าสู่ระบบ 🚀
+            </button>
+        </div>
+    </div>
+    <div class="max-w-full mx-auto bg-white p-6 rounded-2xl shadow-xl">
+        <div class="flex flex-col md:flex-row md:items-center justify-between border-b pb-6 mb-6 gap-4">
+            <div>
+                <h1 class="text-2xl font-bold text-gray-800">📅 ระบบจัดตารางกะทำงานอัตโนมัติ</h1>
+                <div id="autosave-status" class="text-xs text-slate-400 mt-1 flex items-center gap-1.5 font-medium">
+                    <span class="inline-block w-2 h-2 rounded-full bg-slate-300"></span> ระบบสแตนด์บาย...
+                </div>
+            </div>
+            
+            <div class="flex flex-wrap items-center gap-3 bg-slate-100 p-2 rounded-xl">
+                <select id="month-select" onchange="renderCalendar()" class="bg-white px-3 py-1.5 border border-gray-300 rounded-lg text-sm font-semibold text-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    <option value="0">มกราคม</option><option value="1">กุมภาพันธ์</option><option value="2">มีนาคม</option>
+                    <option value="3">เมษายน</option><option value="4">พฤษภาคม</option><option value="5">มิถุนายน</option>
+                    <option value="6">กรกฎาคม</option><option value="7">สิงหาคม</option><option value="8">กันยายน</option>
+                    <option value="9">ตุลาคม</option><option value="10">พฤศจิกายน</option><option value="11">ธันวาคม</option>
+                </select>
+                <select id="year-select" onchange="renderCalendar()" class="bg-white px-3 py-1.5 border border-gray-300 rounded-lg text-sm font-semibold text-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                </select>
+                <span class="text-[10px] font-bold tracking-wider text-slate-400 uppercase pr-1">RiD Finity Create</span>
+            </div>
+        </div>
+
+        <div class="mb-6 p-4 bg-slate-50 border border-slate-200 rounded-xl flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+            <div class="flex flex-col sm:flex-row items-center gap-3 w-full lg:w-auto">
+                <div class="text-sm font-bold text-gray-700 flex items-center gap-1 shrink-0 w-full sm:w-auto">👥 จัดการพนักงาน:</div>
+                <div class="w-full sm:w-auto flex gap-2">
+                    <input type="text" id="new-staff-name" placeholder="ระบุชื่อพนักงานใหม่..." class="w-full sm:w-64 bg-white px-3 py-1.5 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    <button onclick="addStaff()" class="bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold px-4 py-1.5 rounded-lg transition shrink-0 shadow-sm cursor-pointer">+ เพิ่มพนักงาน</button>
+                </div>
+            </div>
+            
+            <div class="w-full lg:w-auto flex justify-end">
+                <button onclick="runAutosave()" class="w-full sm:w-auto bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold px-5 py-2 rounded-lg transition shadow-md shadow-emerald-600/10 active:scale-[0.98] cursor-pointer flex items-center justify-center gap-1.5">
+                    💾 บันทึกข้อมูลไปยังคลาวด์
+                </button>
+            </div>
+        </div>
+        <div id="ot-alert-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4">
+            <div class="absolute inset-0 bg-slate-900/40 backdrop-blur-sm"></div>
+            
+            <div class="bg-white rounded-2xl p-6 max-w-md w-full shadow-2xl relative z-10 transform scale-100 transition-all border border-amber-100">
+                <div class="flex items-start gap-4">
+                    <div id="modal-icon" class="bg-amber-100 p-3 rounded-xl text-amber-600 text-2xl shrink-0 animate-bounce">
+                        ⚠️
+                    </div>
+                    <div>
+                        <h3 id="modal-title" class="text-lg font-bold text-slate-800 mb-1">แจ้งเตือน: ชั่วโมง OT ครบกำหนดแล้ว</h3>
+                        <p id="modal-text" class="text-slate-600 text-sm leading-relaxed">
+                            OT พนักงานในสัปดาห์นี้ <span class="text-amber-600 font-bold">ครบ 12 ชั่วโมงแล้ว</span><br>
+                            หากกด <span class="font-bold text-emerald-600">"ตกลง"</span> จะไม่สามารถเลือก OT สัปณ์นี้ได้อีก<br>
+                        </p>
+                    </div>
+                </div>
+                <div class="mt-6 flex justify-end gap-3" id="modal-actions">
+                    <button onclick="handleModalResponse(false)" class="bg-slate-200 hover:bg-slate-300 text-slate-700 font-semibold text-sm px-4 py-2.5 rounded-xl transition active:scale-95 cursor-pointer">
+                        ยกเลิก
+                    </button>
+                    <button onclick="handleModalResponse(true)" class="bg-amber-600 hover:bg-amber-700 text-white font-semibold text-sm px-5 py-2.5 rounded-xl shadow-sm transition active:scale-95 cursor-pointer">
+                        ตกลงและล็อกตาราง
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <div class="overflow-x-auto custom-scrollbar border rounded-xl shadow-sm">
+            <table class="w-full text-left border-collapse bg-white">
+                <thead id="table-head">
+                    </thead>
+                <tbody id="table-body" class="divide-y divide-gray-200">
+                    </tbody>
+            </table>
+        </div>
+
+    </div>
+
+    <script>
+        // ================= ฟังก์ชันส่วนจัดการรหัสผ่านเข้าใช้งานโปรแกรม =================
+        function togglePasswordVisibility() {
+            const passwordInput = document.getElementById('login-password');
+            const eyeIcon = document.getElementById('eye-icon');
+            if (passwordInput.type === 'password') {
+                passwordInput.type = 'text';
+                eyeIcon.innerText = '🙈';
+            } else {
+                passwordInput.type = 'password';
+                eyeIcon.innerText = '👁️';
+            }
+        }
+
+        function checkPassword() {
+            const passwordInput = document.getElementById('login-password');
+            const errorMsg = document.getElementById('login-error-msg');
+            const loginModal = document.getElementById('login-modal');
+            
+            if (passwordInput.value === 'punpun') {
+                errorMsg.classList.add('hidden');
+                loginModal.classList.add('hidden');
+                loadPreviousSavedData(); 
+            } else {
+                errorMsg.classList.remove('hidden');
+                passwordInput.value = '';
+                passwordInput.focus();
+            }
+        }
+        // =====================================================================
+
+        let staffList = [
+            { name: "สมชาย ใจดี", defaultOff: 6, defaultShift: "ดึก1" },
+            { name: "สมหญิง รักงาน", defaultOff: 0, defaultShift: "บ่าย1" },
+            { name: "วิชัย มุ่งมั่น", defaultOff: 1, defaultShift: "เช้า1" }
+        ];
+
+        const thMonths = ['มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน','กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม'];
+        const thDays = ['อา', 'จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส'];
+        const fullThDays = ['อาทิตย์', 'จันทร์', 'อังคาร', 'พุธ', 'พฤหัสบดี', 'ศุกร์', 'เสาร์'];
+        const shiftCycle = ["ดึก1", "ดึก2", "บ่าย1", "บ่าย2", "เช้า1", "เช้า2"];
+
+        const currentYear = new Date().getFullYear();
+        const yearSelect = document.getElementById('year-select');
+        for(let y = currentYear - 1; y <= currentYear + 2; y++) {
+            let opt = document.createElement('option');
+            opt.value = y;
+            opt.text = y + 543;
+            if(y === currentYear) opt.selected = true;
+            yearSelect.appendChild(opt);
+        }
+        
+        document.getElementById('month-select').value = new Date().getMonth();
+
+        let pendingEvent = null;
+        let lockedWeeksLog = {};
+        let editingWeeksLog = {};
+
+        // ฟังก์ชันช่วยสำหรับการคำนวณบวก/ลบเวลาทำงานแบบ 24 ชั่วโมง
+        function calculateAdjustedTime(baseHour, offset, isSubtraction) {
+            let resultHour = isSubtraction ? (baseHour - offset) : (baseHour + offset);
+            resultHour = (resultHour % 24 + 24) % 24; // ปรับชั่วโมงให้อยู่ในช่วง 0-23 เสมอ
+            return resultHour === 7 ? "7.00" : `${resultHour}.00`;
+        }
+
+        // ฟังก์ชันคำนวณช่วงเวลาทำงานโดยพิจารณาค่า OT ก่อนและหลัง
+        function getShiftTimeRange(shiftName, otBefore, otAfter) {
+            let startHour = 0;
+            let endHour = 0;
+
+            if (shiftName.startsWith("ดึก")) {
+                startHour = 23;
+                endHour = 7;
+            } else if (shiftName.startsWith("บ่าย")) {
+                startHour = 15;
+                endHour = 23;
+            } else if (shiftName.startsWith("เช้า")) {
+                startHour = 7;
+                endHour = 15;
+            }
+
+            let finalStart = calculateAdjustedTime(startHour, otBefore, true);
+            let finalEnd = calculateAdjustedTime(endHour, otAfter, false);
+
+            return `${finalStart}-${finalEnd}`;
+        }
+
+        // ฟังก์ชันแกะข้อมูลเวลาเข้า-ออกกะจาก String เช่น "19.00-7.00" -> {start: 19, end: 7}
+        function parseShiftTimes(timeRangeStr) {
+            if (!timeRangeStr || timeRangeStr.includes("วันหยุด") || timeRangeStr === "-") {
+                return null;
+            }
+            let parts = timeRangeStr.split("-");
+            if (parts.length === 2) {
+                return {
+                    start: parseFloat(parts[0]),
+                    end: parseFloat(parts[1])
+                };
+            }
+            return null;
+        }
+
+        // ฟังก์ชันคำนวณชั่วโมงการพักผ่อนระหว่างเวลาออกกะ (เมื่อวาน/วันนี้) กับเวลาเข้ากะ (วันนี้/พรุ่งนี้)
+        function calculateRestHours(endHour, nextStartHour) {
+            let rest = nextStartHour - endHour;
+            if (rest < 0) {
+                rest += 24;
+            }
+            return rest;
+        }
+
+        function handleModalResponse(isAccepted) {
+            if (!pendingEvent) return;
+
+            const { staffIdx, weekNum, startDay, endDay, targetSelect, previousValue } = pendingEvent;
+
+            if (isAccepted) {
+                lockedWeeksLog[`${staffIdx}-${weekNum}`] = true;
+                delete editingWeeksLog[`${staffIdx}-${weekNum}`];
+                lockWeekOtInputs(staffIdx, startDay, endDay);
+                const container = document.getElementById(`week-container-${staffIdx}-${weekNum}`);
+                if(container) {
+                    container.innerHTML = `
+                        <span data-staff-week="${staffIdx}-${weekNum}" class="text-sm font-black bg-amber-600 text-white px-2 py-0.5 rounded-md shadow-sm">12</span>
+                        <button onclick="unlockWeek(${staffIdx}, ${weekNum}, ${startDay}, ${endDay})" class="mt-1 block mx-auto text-[10px] bg-slate-600 hover:bg-slate-700 text-white px-1.5 py-0.5 rounded transition cursor-pointer" title="แก้ไขข้อมูล">✏️ แก้ไข</button>
+                    `;
+                }
+            } else {
+                if (targetSelect) {
+                    targetSelect.value = previousValue;
+                }
+                autoGenerateMonth();
+            }
+
+            document.getElementById('ot-alert-modal').classList.add('hidden');
+            pendingEvent = null;
+        }
+
+        function closeErrorModal() {
+            document.getElementById('ot-alert-modal').classList.add('hidden');
+        }
+
+        function lockWeekOtInputs(staffIdx, startDay, endDay) {
+            for (let d = startDay; d <= endDay; d++) {
+                const otBefore = document.getElementById(`ot-before-select-${staffIdx}-${d}`);
+                const otAfter = document.getElementById(`ot-after-select-${staffIdx}-${d}`);
+                
+                if (otBefore && !otBefore.disabled) {
+                    otBefore.disabled = true;
+                    otBefore.className = "p-0.5 text-[10px] border border-gray-200 rounded text-gray-400 bg-gray-100 cursor-not-allowed";
+                }
+                if (otAfter && !otAfter.disabled) {
+                    otAfter.disabled = true;
+                    otAfter.className = "p-0.5 text-[10px] border border-gray-200 rounded text-gray-400 bg-gray-100 cursor-not-allowed";
+                }
+            }
+        }
+
+        function unlockWeek(staffIdx, weekNum, startDay, endDay) {
+            delete lockedWeeksLog[`${staffIdx}-${weekNum}`];
+            editingWeeksLog[`${staffIdx}-${weekNum}`] = true;
+
+            for (let d = startDay; d <= endDay; d++) {
+                const otBefore = document.getElementById(`ot-before-select-${staffIdx}-${d}`);
+                const otAfter = document.getElementById(`ot-after-select-${staffIdx}-${d}`);
+                const offDaySelect = document.getElementById(`off-day-select-${staffIdx}`);
+                const offDayValue = offDaySelect ? parseInt(offDaySelect.value) : -1;
+                let dateObj = new Date(parseInt(yearSelect.value), parseInt(document.getElementById('month-select').value), d);
+
+                if (dateObj.getDay() !== offDayValue) {
+                    if (otBefore) {
+                        otBefore.disabled = false;
+                        otBefore.className = "ot-before-select p-0.5 text-[10px] border border-gray-200 rounded text-blue-600 font-semibold bg-blue-50/50 cursor-pointer focus:outline-none focus:ring-1 focus:ring-blue-400";
+                    }
+                    if (otAfter) {
+                        otAfter.disabled = false;
+                        otAfter.className = "ot-after-select p-0.5 text-[10px] border border-gray-200 rounded text-indigo-600 font-semibold bg-indigo-50/50 cursor-pointer focus:outline-none focus:ring-1 focus:ring-indigo-400";
+                    }
+                }
+            }
+            autoGenerateMonth();
+        }
+
+        function saveWeek(staffIdx, weekNum, startDay, endDay) {
+            const month = parseInt(document.getElementById('month-select').value);
+            const year = parseInt(yearSelect.value);
+            let currentWeekSum = 0;
+
+            for (let d = startDay; d <= endDay; d++) {
+                const otBeforeSelectElement = document.getElementById(`ot-before-select-${staffIdx}-${d}`);
+                const otAfterSelectElement = document.getElementById(`ot-after-select-${staffIdx}-${d}`);
+                let otBeforeVal = otBeforeSelectElement ? (parseInt(otBeforeSelectElement.value) || 0) : 0;
+                let otAfterVal = otAfterSelectElement ? (parseInt(otAfterSelectElement.value) || 0) : 0;
+                currentWeekSum += (otBeforeVal + otAfterVal);
+            }
+
+            if (currentWeekSum > 12) {
+                document.getElementById('modal-icon').className = "bg-red-100 p-3 rounded-xl text-red-600 text-2xl shrink-0 animate-bounce";
+                document.getElementById('modal-icon').innerText = "❌";
+                document.getElementById('modal-title').innerText = "แจ้งเตือน: ไม่สามารถบันทึกได้";
+                document.getElementById('modal-text').innerHTML = `เนื่องจากชั่วโมง OT ในสัปดาห์นี้รวมเป็น <span class="text-red-600 font-bold">${currentWeekSum} ชั่วโมง</span> ซึ่งเกินกำหนดสูงสุด 12 ชั่วโมง!`;
+                document.getElementById('modal-actions').innerHTML = `
+                    <button onclick="closeErrorModal()" class="bg-red-600 hover:bg-red-700 text-white font-semibold text-sm px-6 py-2.5 rounded-xl shadow-sm transition active:scale-95 cursor-pointer">
+                        รับทราบ
+                    </button>
+                `;
+                document.getElementById('ot-alert-modal').classList.remove('hidden');
+                return;
+            }
+
+            delete editingWeeksLog[`${staffIdx}-${weekNum}`];
+
+            if (currentWeekSum === 12) {
+                lockedWeeksLog[`${staffIdx}-${weekNum}`] = true;
+                lockWeekOtInputs(staffIdx, startDay, endDay);
+            } else {
+                delete lockedWeeksLog[`${staffIdx}-${weekNum}`];
+            }
+            
+            autoGenerateMonth();
+        }
+
+        function addStaff() {
+            const input = document.getElementById('new-staff-name');
+            const name = input.value.trim();
+            if (name === '') return;
+            
+            staffList.push({
+                name: name,
+                defaultOff: 0,
+                defaultShift: "เช้า1"
+            });
+            
+            input.value = '';
+            renderCalendar();
+        }
+
+        function removeStaff(idx) {
+            if(confirm(`คุณต้องการลบพนักงานชื่อ "${staffList[idx].name}" ออกจากระบบใช่หรือไม่?`)) {
+                staffList.splice(idx, 1);
+                renderCalendar();
+            }
+        }
+
+        function updateStaffName(idx, value) {
+            staffList[idx].name = value.trim() || `พนักงานคนที่ ${idx + 1}`;
+        }
+
+        let currentSelectPreviousValue = "0";
+        function setupSelectListeners() {
+            document.querySelectorAll('.ot-before-select, .ot-after-select').forEach(select => {
+                select.removeEventListener('focus', onSelectFocus);
+                select.addEventListener('focus', onSelectFocus);
+            });
+        }
+
+        function onSelectFocus() {
+            currentSelectPreviousValue = this.value;
+        }
+
+        function renderCalendar() {
+            const month = parseInt(document.getElementById('month-select').value);
+            const year = parseInt(yearSelect.value);
+            const daysInMonth = new Date(year, month + 1, 0).getDate();
+            const tableHead = document.getElementById('table-head');
+            const tableBody = document.getElementById('table-body');
+            
+            lockedWeeksLog = {};
+            editingWeeksLog = {};
+
+            let headHtml = `<tr class="bg-slate-800 text-white text-xs">
+                <th class="p-3 sticky left-0 bg-slate-800 z-20 min-w-[210px] max-w-[210px] shadow-[2px_0_5px_-2px_rgba(0,0,0,0.3)] text-center">พนักงาน</th>
+                <th class="p-3 bg-slate-700 min-w-[130px] border-r border-slate-600 text-center text-blue-300">กะแรกของเดือน</th>
+                <th class="p-3 bg-slate-700 min-w-[130px] border-r border-slate-600 text-center text-amber-300">วันหยุดประจำสัปดาห์</th>`;
+            
+            let weekCount = 1;
+            
+            for (let d = 1; d <= daysInMonth; d++) {
+                let dateObj = new Date(year, month, d);
+                let dayName = thDays[dateObj.getDay()];
+                let isWeekend = dateObj.getDay() === 0 || dateObj.getDay() === 6;
+                let dayBg = isWeekend ? 'bg-slate-700 text-amber-300' : '';
+
+                headHtml += `<th class="p-2 text-center min-w-[110px] border-r border-slate-700 ${dayBg}">
+                    <div class="text-[10px] opacity-80">${dayName}</div>
+                    <div class="text-sm">${d}</div>
+                </th>`;
+                
+                if(dateObj.getDay() === 0 || d === daysInMonth) {
+                    headHtml += `<th class="p-2 text-center min-w-[90px] bg-amber-600 text-white text-[11px] font-bold">สัปดาห์ที่ ${weekCount}</th>`;
+                    weekCount++;
+                }
+            }
+            headHtml += `</tr>`;
+            tableHead.innerHTML = headHtml;
+
+            let bodyHtml = '';
+            staffList.forEach((staff, staffIdx) => {
+                bodyHtml += `<tr class="hover:bg-slate-50 group">
+                    <td class="p-2 font-semibold text-gray-700 sticky left-0 bg-white shadow-[2px_0_5px_-2px_rgba(0,0,0,0.1)] z-10 min-w-[210px] max-w-[210px]">
+                        <div class="flex items-center gap-1 w-full">
+                            <button onclick="removeStaff(${staffIdx})" class="opacity-0 group-hover:opacity-100 p-1 text-red-500 hover:bg-red-50 rounded transition text-xs shrink-0" title="ลบพนักงาน">🗑️</button>
+                            <input type="text" value="${staff.name}" onchange="updateStaffName(${staffIdx}, this.value)" class="w-full bg-transparent border border-transparent hover:border-gray-300 focus:border-blue-500 focus:bg-white rounded px-1.5 py-1 text-sm font-semibold text-gray-700 focus:outline-none">
+                        </div>
+                    </td>
+                    
+                    <td class="p-2 bg-blue-50/70 border-r border-gray-200 text-center">
+                        <select onchange="autoGenerateMonth()" id="start-shift-select-${staffIdx}"
+                                class="w-full p-1 text-xs border border-blue-300 bg-white rounded font-semibold text-blue-800 focus:outline-none focus:ring-1 focus:ring-blue-500">
+                            <option value="ดึก1" ${staff.defaultShift === 'ดึก1' ? 'selected' : ''}>🌙 ดึก1</option>
+                            <option value="ดึก2" ${staff.defaultShift === 'ดึก2' ? 'selected' : ''}>🌙 ดึก2</option>
+                            <option value="บ่าย1" ${staff.defaultShift === 'บ่าย1' ? 'selected' : ''}>⛅ บ่าย1</option>
+                            <option value="บ่าย2" ${staff.defaultShift === 'บ่าย2' ? 'selected' : ''}>⛅ บ่าย2</option>
+                            <option value="เช้า1" ${staff.defaultShift === 'เช้า1' ? 'selected' : ''}>☀️ เช้า1</option>
+                            <option value="เช้า2" ${staff.defaultShift === 'เช้า2' ? 'selected' : ''}>☀️ เช้า2</option>
+                        </select>
+                    </td>
+
+                    <td class="p-2 bg-amber-50/70 border-r border-gray-200 text-center">
+                        <select onchange="autoGenerateMonth()" id="off-day-select-${staffIdx}"
+                                class="w-full p-1 text-xs border border-amber-300 bg-white rounded font-semibold text-amber-800 focus:outline-none focus:ring-1 focus:ring-amber-500">
+                            ${fullThDays.map((dayText, dayVal) => `<option value="${dayVal}" ${dayVal === staff.defaultOff ? 'selected' : ''}>📅 วัน${dayText}</option>`).join('')}
+                        </select>
+                    </td>`;
+                
+                let wCount = 1;
+                for (let d = 1; d <= daysInMonth; d++) {
+                    let dateObj = new Date(year, month, d);
+                    
+                    bodyHtml += `
+                        <td id="cell-${staffIdx}-${d}" class="p-2 border-r border-gray-100 text-center transition-all duration-300">
+                            <div id="shift-area-${staffIdx}-${d}">
+                                <div id="shift-text-${staffIdx}-${d}" class="text-xs font-bold text-gray-700 py-1 rounded">-</div>
+                            </div>
+                            
+                            <div class="mt-1.5 flex flex-col gap-1" id="ot-container-${staffIdx}-${d}">
+                                <div class="flex items-center justify-between gap-1">
+                                    <span class="text-[9px] text-gray-400 shrink-0">ก่อน:</span>
+                                    <select onchange="autoGenerateMonth(this)" id="ot-before-select-${staffIdx}-${d}"
+                                            class="ot-before-select p-0.5 text-[10px] border border-gray-200 rounded text-blue-600 font-semibold bg-blue-50/50 cursor-pointer focus:outline-none focus:ring-1 focus:ring-blue-400">
+                                        <option value="0">0</option>
+                                        <option value="1">1</option>
+                                        <option value="2">2</option>
+                                        <option value="3">3</option>
+                                        <option value="4">4</option>
+                                    </select>
+                                </div>
+                                <div class="flex items-center justify-between gap-1">
+                                    <span class="text-[9px] text-gray-400 shrink-0">หลัง:</span>
+                                    <select onchange="autoGenerateMonth(this)" id="ot-after-select-${staffIdx}-${d}"
+                                            class="ot-after-select p-0.5 text-[10px] border border-gray-200 rounded text-indigo-600 font-semibold bg-indigo-50/50 cursor-pointer focus:outline-none focus:ring-1 focus:ring-indigo-400">
+                                        <option value="0">0</option>
+                                        <option value="1">1</option>
+                                        <option value="2">2</option>
+                                        <option value="3">3</option>
+                                        <option value="4">4</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </td>
+                    `;
+                    
+                    if(dateObj.getDay() === 0 || d === daysInMonth) {
+                        bodyHtml += `
+                        <td class="p-2 text-center bg-amber-50 font-bold border-r">
+                            <div id="week-container-${staffIdx}-${wCount}">
+                                <span data-staff-week="${staffIdx}-${wCount}" class="text-sm text-amber-900 bg-amber-100 px-2 py-0.5 rounded-md">0</span>
+                            </div>
+                        </td>`;
+                        wCount++;
+                    }
+                }
+                bodyHtml += `</tr>`;
+            });
+            tableBody.innerHTML = bodyHtml;
+            
+            autoGenerateMonth();
+            setupSelectListeners();
+        }
+
+        function autoGenerateMonth(triggerElement = null) {
+            if (staffList.length === 0) return;
+            const month = parseInt(document.getElementById('month-select').value);
+            const year = parseInt(yearSelect.value);
+            const daysInMonth = new Date(year, month + 1, 0).getDate();
+
+            // ================= ส่วนตรวจสอบเงื่อนไขเวลาพักผ่อนขั้นต่ำ 12 ชั่วโมง =================
+            if (triggerElement && (triggerElement.id.startsWith("ot-before-select-") || triggerElement.id.startsWith("ot-after-select-"))) {
+                let parts = triggerElement.id.split("-");
+                let currentStaffIdx = parseInt(parts[3]);
+                let currentDay = parseInt(parts[4]);
+
+                let offDaySelect = document.getElementById(`off-day-select-${currentStaffIdx}`);
+                let offDayValue = offDaySelect ? parseInt(offDaySelect.value) : -1;
+                let startShiftSelect = document.getElementById(`start-shift-select-${currentStaffIdx}`);
+                let startShift = startShiftSelect ? startShiftSelect.value : "เช้า1";
+
+                function getSimulatedShiftName(targetDay) {
+                    if (targetDay < 1 || targetDay > daysInMonth) return "-";
+                    let dateDay1 = new Date(year, month, 1);
+                    let isDay1Off = (dateDay1.getDay() === offDayValue);
+                    
+                    let savedDay2Value = "บ่าย1";
+                    const existingDay2Select = document.getElementById(`day2-select-${currentStaffIdx}`);
+                    if (existingDay2Select) savedDay2Value = existingDay2Select.value;
+
+                    let currentShiftIdx = shiftCycle.indexOf(startShift);
+                    let hitOffDay = false;
+                    let resultShift = "-";
+
+                    for (let d = 1; d <= targetDay; d++) {
+                        let dateObj = new Date(year, month, d);
+                        if (dateObj.getDay() === offDayValue) {
+                            resultShift = "วันหยุด";
+                            hitOffDay = true;
+                        } else {
+                            if (hitOffDay) {
+                                currentShiftIdx = (currentShiftIdx + 1) % shiftCycle.length;
+                                hitOffDay = false;
+                            }
+                            if (d === 2 && isDay1Off) {
+                                currentShiftIdx = shiftCycle.indexOf(savedDay2Value);
+                            }
+                            resultShift = shiftCycle[currentShiftIdx];
+                        }
+                    }
+                    return resultShift;
+                }
+
+                let otBeforeVal = parseInt(document.getElementById(`ot-before-select-${currentStaffIdx}-${currentDay}`).value) || 0;
+                let otAfterVal = parseInt(document.getElementById(`ot-after-select-${currentStaffIdx}-${currentDay}`).value) || 0;
+                
+                let currentShiftName = getSimulatedShiftName(currentDay);
+                let currentRangeStr = getShiftTimeRange(currentShiftName, otBeforeVal, otAfterVal);
+                let currentTimes = parseShiftTimes(currentRangeStr);
+
+                if (currentTimes) {
+                    if (triggerElement.id.startsWith("ot-before-select-") && currentDay > 1) {
+                        let yesterdayShiftName = getSimulatedShiftName(currentDay - 1);
+                        let yesterdayOtAfter = parseInt(document.getElementById(`ot-after-select-${currentStaffIdx}-${currentDay - 1}`).value) || 0;
+                        let yesterdayOtBefore = parseInt(document.getElementById(`ot-before-select-${currentStaffIdx}-${currentDay - 1}`).value) || 0;
+                        let yesterdayRangeStr = getShiftTimeRange(yesterdayShiftName, yesterdayOtBefore, yesterdayOtAfter);
+                        let yesterdayTimes = parseShiftTimes(yesterdayRangeStr);
+
+                        if (yesterdayTimes) {
+                            let restHours = calculateRestHours(yesterdayTimes.end, currentTimes.start);
+                            if (restHours < 12) {
+                                document.getElementById('modal-icon').className = "bg-red-100 p-3 rounded-xl text-red-600 text-2xl shrink-0 animate-pulse";
+                                document.getElementById('modal-icon').innerText = "🛑";
+                                document.getElementById('modal-title').innerText = "แจ้งเตือน: เวลาพักผ่อนไม่เพียงพอ";
+                                document.getElementById('modal-text').innerHTML = `ไม่สามารถเลือกเวลานี้ได้ เนื่องจากเวลาพักผ่อนห่างจากเวลาออกกะเมื่อวานเพียง <span class="text-red-600 font-bold">${restHours} ชั่วโมง</span> ซึ่งน้อยกว่าเกณฑ์ขั้นต่ำ 12 ชั่วโมง!`;
+                                document.getElementById('modal-actions').innerHTML = `<button onclick="closeErrorModal()" class="bg-red-600 hover:bg-red-700 text-white font-semibold text-sm px-6 py-2.5 rounded-xl shadow-sm transition active:scale-95 cursor-pointer">รับทราบและแก้ไข</button>`;
+                                document.getElementById('ot-alert-modal').classList.remove('hidden');
+                                
+                                triggerElement.value = currentSelectPreviousValue;
+                                return;
+                            }
+                        }
+                    }
+
+                    if (triggerElement.id.startsWith("ot-after-select-") && currentDay < daysInMonth) {
+                        let tomorrowShiftName = getSimulatedShiftName(currentDay + 1);
+                        let tomorrowOtBefore = parseInt(document.getElementById(`ot-before-select-${currentStaffIdx}-${currentDay + 1}`).value) || 0;
+                        let tomorrowOtAfter = parseInt(document.getElementById(`ot-after-select-${currentStaffIdx}-${currentDay + 1}`).value) || 0;
+                        let tomorrowRangeStr = getShiftTimeRange(tomorrowShiftName, tomorrowOtBefore, tomorrowOtAfter);
+                        let tomorrowTimes = parseShiftTimes(tomorrowRangeStr);
+
+                        if (tomorrowTimes) {
+                            let restHours = calculateRestHours(currentTimes.end, tomorrowTimes.start);
+                            if (restHours < 12) {
+                                document.getElementById('modal-icon').className = "bg-red-100 p-3 rounded-xl text-red-600 text-2xl shrink-0 animate-pulse";
+                                document.getElementById('modal-icon').innerText = "🛑";
+                                document.getElementById('modal-title').innerText = "แจ้งเตือน: เวลาพักผ่อนไม่เพียงพอ";
+                                document.getElementById('modal-text').innerHTML = `ไม่สามารถเลือกเวลานี้ได้ เนื่องจากเวลาพักผ่อนห่างจากเวลาเข้ากะของวันพรุ่งนี้เพียง <span class="text-red-600 font-bold">${restHours} ชั่วโมง</span> ซึ่งน้อยกว่าเกณฑ์ขั้นต่ำ 12 ชั่วโมง!`;
+                                document.getElementById('modal-actions').innerHTML = `<button onclick="closeErrorModal()" class="bg-red-600 hover:bg-red-700 text-white font-semibold text-sm px-6 py-2.5 rounded-xl shadow-sm transition active:scale-95 cursor-pointer">รับทราบและแก้ไข</button>`;
+                                document.getElementById('ot-alert-modal').classList.remove('hidden');
+                                
+                                triggerElement.value = currentSelectPreviousValue;
+                                return;
+                            }
+                        }
+                    }
+                }
+            }
+            // =====================================================================
+
+            staffList.forEach((staff, staffIdx) => {
+                const startShiftSelect = document.getElementById(`start-shift-select-${staffIdx}`);
+                const offDaySelect = document.getElementById(`off-day-select-${staffIdx}`);
+                if (!startShiftSelect || !offDaySelect) return;
+
+                const startShift = startShiftSelect.value;
+                const offDayValue = parseInt(offDaySelect.value);
+
+                staff.defaultShift = startShift;
+                staff.defaultOff = offDayValue;
+
+                let dateDay1 = new Date(year, month, 1);
+                let isDay1Off = (dateDay1.getDay() === offDayValue);
+
+                let savedDay2Value = "บ่าย1";
+                const existingDay2Select = document.getElementById(`day2-select-${staffIdx}`);
+                if (existingDay2Select) {
+                    savedDay2Value = existingDay2Select.value;
+                }
+
+                let currentShiftIdx = shiftCycle.indexOf(startShift);
+                let hitOffDay = false;
+
+                for (let d = 1; d <= daysInMonth; d++) {
+                    let dateObj = new Date(year, month, d);
+                    
+                    const otBeforeSelect = document.getElementById(`ot-before-select-${staffIdx}-${d}`);
+                    const otAfterSelect = document.getElementById(`ot-after-select-${staffIdx}-${d}`);
+                    const otContainer = document.getElementById(`ot-container-${staffIdx}-${d}`);
+                    const tdCell = document.getElementById(`cell-${staffIdx}-${d}`);
+                    const shiftArea = document.getElementById(`shift-area-${staffIdx}-${d}`);
+                    if (!shiftArea) continue;
+
+                    let otBeforeVal = otBeforeSelect ? (parseInt(otBeforeSelect.value) || 0) : 0;
+                    let otAfterVal = otAfterSelect ? (parseInt(otAfterSelect.value) || 0) : 0;
+
+                    if (dateObj.getDay() === offDayValue) {
+                        shiftArea.innerHTML = `<div id="shift-text-${staffIdx}-${d}" class="text-[11px] bg-red-100 text-red-700 font-bold py-1 rounded text-center">❌ วันหยุด</div>`;
+                        hitOffDay = true;
+
+                        if (otBeforeSelect) otBeforeSelect.value = "0";
+                        if (otAfterSelect) otAfterSelect.value = "0";
+                        
+                        // ซ่อนตัวเลือก OT เมื่อเป็นวันหยุด
+                        if (otContainer) otContainer.classList.add('hidden');
+                        if (tdCell) tdCell.className = "p-2 border-r border-gray-100 text-center bg-red-50/50";
+                    
+                    } else {
+                        if (hitOffDay) {
+                            currentShiftIdx = (currentShiftIdx + 1) % shiftCycle.length;
+                            hitOffDay = false;
+                        }
+
+                        if (d === 2 && isDay1Off) {
+                            shiftArea.innerHTML = `
+                                <select onchange="autoGenerateMonth()" id="day2-select-${staffIdx}"
+                                        class="w-full p-0.5 text-[11px] border border-blue-400 bg-white rounded font-bold text-center text-blue-700 focus:outline-none">
+                                    <option value="ดึก1" ${savedDay2Value === 'ดึก1' ? 'selected' : ''}>🌙 ดึก1</option>
+                                    <option value="ดึก2" ${savedDay2Value === 'ดึก2' ? 'selected' : ''}>🌙 ดึก2</option>
+                                    <option value="บ่าย1" ${savedDay2Value === 'บ่าย1' ? 'selected' : ''}>⛅ บ่าย1</option>
+                                    <option value="บ่าย2" ${savedDay2Value === 'บ่าย2' ? 'selected' : ''}>⛅ บ่าย2</option>
+                                    <option value="เช้า1" ${savedDay2Value === 'เช้า1' ? 'selected' : ''}>☀️ เช้า1</option>
+                                    <option value="เช้า2" ${savedDay2Value === 'เช้า2' ? 'selected' : ''}>☀️ เช้า2</option>
+                                </select>
+                            `;
+                            let chosenDay2Shift = document.getElementById(`day2-select-${staffIdx}`).value;
+                            currentShiftIdx = shiftCycle.indexOf(chosenDay2Shift);
+                        } 
+
+                        let currentShift = shiftCycle[currentShiftIdx];
+                        let shiftEmoji = "🌙";
+                        let shiftClass = "bg-purple-50 text-purple-700";
+
+                        if (currentShift.startsWith("บ่าย")) { 
+                            shiftEmoji = "⛅"; 
+                            shiftClass = "bg-amber-50 text-amber-700"; 
+                        }
+                        if (currentShift.startsWith("เช้า")) { 
+                            shiftEmoji = "☀️"; 
+                            shiftClass = "bg-emerald-50 text-emerald-700"; 
+                        }
+
+                        let adjustedTimeRange = getShiftTimeRange(currentShift, otBeforeVal, otAfterVal);
+
+                        if (!(d === 2 && isDay1Off)) {
+                            shiftArea.innerHTML = `
+                                <div id="shift-text-${staffIdx}-${d}" class="text-[11px] font-bold py-1 rounded text-center ${shiftClass}">
+                                    <div>${shiftEmoji} ${currentShift}</div>
+                                    <div class="text-[9px] font-normal mt-0.5 opacity-90">${adjustedTimeRange}</div>
+                                </div>
+                            `;
+                        } else {
+                            let chosenDay2Shift = document.getElementById(`day2-select-${staffIdx}`).value;
+                            let selectTimeRange = getShiftTimeRange(chosenDay2Shift, otBeforeVal, otAfterVal);
+                            shiftArea.innerHTML += `<div class="text-[9px] font-semibold text-blue-700 mt-0.5">${selectTimeRange}</div>`;
+                        }
+
+                        // แสดงผลกล่องเลือก OT และตรวจสอบสิทธิ์ล็อกประมัปดาห์
+                        if (otContainer) otContainer.classList.remove('hidden');
+                        
+                        const isLocked = lockedWeeksLog[`${staffIdx}-${Math.ceil(d / 7)}`] || false;
+                        if (otBeforeSelect) {
+                            otBeforeSelect.disabled = isLocked;
+                            otBeforeSelect.className = isLocked 
+                                ? "p-0.5 text-[10px] border border-gray-200 rounded text-gray-400 bg-gray-100 cursor-not-allowed"
+                                : "ot-before-select p-0.5 text-[10px] border border-gray-200 rounded text-blue-600 font-semibold bg-blue-50/50 cursor-pointer focus:outline-none focus:ring-1 focus:ring-blue-400";
+                        }
+                        if (otAfterSelect) {
+                            otAfterSelect.disabled = isLocked;
+                            otAfterSelect.className = isLocked 
+                                ? "p-0.5 text-[10px] border border-gray-200 rounded text-gray-400 bg-gray-100 cursor-not-allowed"
+                                : "ot-after-select p-0.5 text-[10px] border border-gray-200 rounded text-indigo-600 font-semibold bg-indigo-50/50 cursor-pointer focus:outline-none focus:ring-1 focus:ring-indigo-400";
+                        }
+                        
+                        if (tdCell) tdCell.className = "p-2 border-r border-gray-100 text-center";
+                    }
+                }
+            });
+
+            calculateAllOT(triggerElement);
+        }
+
+        function calculateAllOT(triggerElement = null) {
+            if (staffList.length === 0) return;
+            const month = parseInt(document.getElementById('month-select').value);
+            const year = parseInt(yearSelect.value);
+            const daysInMonth = new Date(year, month + 1, 0).getDate();
+
+            staffList.forEach((staff, staffIdx) => {
+                let wCount = 1;
+                let currentWeekSum = 0;
+                let weekStartDay = 1;
+                const offDaySelect = document.getElementById(`off-day-select-${staffIdx}`);
+                if (!offDaySelect) return;
+                
+                const offDayValue = parseInt(offDaySelect.value);
+
+                for (let d = 1; d <= daysInMonth; d++) {
+                    let dateObj = new Date(year, month, d);
+                    
+                    const otBeforeSelectElement = document.getElementById(`ot-before-select-${staffIdx}-${d}`);
+                    const otAfterSelectElement = document.getElementById(`ot-after-select-${staffIdx}-${d}`);
+                    
+                    if(dateObj.getDay() === offDayValue) {
+                        if (otBeforeSelectElement) otBeforeSelectElement.value = "0";
+                        if (otAfterSelectElement) otAfterSelectElement.value = "0";
+                    }
+
+                    let otBeforeVal = otBeforeSelectElement ? (parseInt(otBeforeSelectElement.value) || 0) : 0;
+                    let otAfterVal = otAfterSelectElement ? (parseInt(otAfterSelectElement.value) || 0) : 0;
+                    
+                    currentWeekSum += (otBeforeVal + otAfterVal);
+
+                    if(dateObj.getDay() === 0 || d === daysInMonth) {
+                        const container = document.getElementById(`week-container-${staffIdx}-${wCount}`);
+                        
+                        if(container) {
+                            if (editingWeeksLog[`${staffIdx}-${wCount}`]) {
+                                let sumColorClass = currentWeekSum > 12 ? "bg-red-600 text-white animate-pulse" : "bg-amber-100 text-amber-900";
+                                container.innerHTML = `
+                                    <span data-staff-week="${staffIdx}-${wCount}" class="text-sm font-black px-2 py-0.5 rounded-md shadow-sm ${sumColorClass}">${currentWeekSum}</span>
+                                    <button onclick="saveWeek(${staffIdx}, ${wCount}, ${weekStartDay}, ${d})" class="mt-1 block mx-auto text-[10px] bg-emerald-600 hover:bg-emerald-700 text-white px-1.5 py-0.5 rounded transition cursor-pointer" title="บันทึกข้อมูล">💾 บันทึก</button>
+                                `;
+                            } else if (lockedWeeksLog[`${staffIdx}-${wCount}`]) {
+                                container.innerHTML = `
+                                    <span data-staff-week="${staffIdx}-${wCount}" class="text-sm font-black bg-amber-600 text-white px-2 py-0.5 rounded-md shadow-sm">12</span>
+                                    <button onclick="unlockWeek(${staffIdx}, ${wCount}, ${weekStartDay}, ${d})" class="mt-1 block mx-auto text-[10px] bg-slate-600 hover:bg-slate-700 text-white px-1.5 py-0.5 rounded transition cursor-pointer" title="แก้ไขข้อมูล">✏️ แก้ไข</button>
+                                `;
+                            } else if (currentWeekSum === 12) {
+                                if (triggerElement && triggerElement.id.includes(`-${staffIdx}-`) && !pendingEvent) {
+                                    const currentD = parseInt(triggerElement.id.split('-').pop());
+                                    if (currentD >= weekStartDay && currentD <= d) {
+                                        pendingEvent = {
+                                            staffIdx: staffIdx,
+                                            weekNum: wCount,
+                                            startDay: weekStartDay,
+                                            endDay: d,
+                                            targetSelect: triggerElement,
+                                            previousValue: currentSelectPreviousValue
+                                        };
+                                        
+                                        document.getElementById('modal-icon').className = "bg-amber-100 p-3 rounded-xl text-amber-600 text-2xl shrink-0 animate-bounce";
+                                        document.getElementById('modal-icon').innerText = "⚠️";
+                                        document.getElementById('modal-title').innerText = "แจ้งเตือน: ชั่วโมง OT ครับกำหนดแล้ว";
+                                        document.getElementById('modal-text').innerHTML = `OT พนักงานในสัปดาห์นี้ <span class="text-amber-600 font-bold">ครบ 12 ชั่วโมงแล้ว</span><br>หากกด <span class="font-bold text-emerald-600">"ตกลง"</span> จะไม่สามารถเลือก OT สัปดาห์นี้ได้อีก<br>`;
+                                        document.getElementById('modal-actions').innerHTML = `
+                                            <button onclick="handleModalResponse(false)" class="bg-slate-200 hover:bg-slate-300 text-slate-700 font-semibold text-sm px-4 py-2.5 rounded-xl transition active:scale-95 cursor-pointer">ยกเลิก</button>
+                                            <button onclick="handleModalResponse(true)" class="bg-amber-600 hover:bg-amber-700 text-white font-semibold text-sm px-5 py-2.5 rounded-xl shadow-sm transition active:scale-95 cursor-pointer">ตกลงและล็อกตาราง</button>
+                                        `;
+                                        document.getElementById('ot-alert-modal').classList.remove('hidden');
+                                    }
+                                }
+                                container.innerHTML = `<span data-staff-week="${staffIdx}-${wCount}" class="text-sm font-black bg-red-600 text-white px-2 py-0.5 rounded-md animate-pulse shadow-sm">${currentWeekSum}</span>`;
+                            } else {
+                                container.innerHTML = `<span data-staff-week="${staffIdx}-${wCount}" class="text-sm text-amber-900 bg-amber-100 px-2 py-0.5 rounded-md">${currentWeekSum}</span>`;
+                            }
+                        }
+                        
+                        weekStartDay = d + 1;
+                        currentWeekSum = 0;
+                        wCount++;
+                    }
+                }
+            });
+            
+            setupSelectListeners();
+        }
+
+        window.onload = function() {
+            document.getElementById('login-password').focus();
+        };
+
+        // ================= ส่วนเชื่อมต่อ Google Sheets =================
+        const WEB_APP_URL = "https://script.google.com/macros/s/AKfycby76BNCh8D639vVuR7l9fbydKMWw7OLb2iXfdWN0B8822qwmKi2KIEPTIyt7aQts4wpQQ/exec"; 
+
+        async function runAutosave() {
+            const statusIndicator = document.getElementById('autosave-status');
+            if (statusIndicator) {
+                statusIndicator.innerHTML = `<span class="inline-block w-2 h-2 rounded-full bg-amber-500 animate-ping"></span> กำลังบันทึกข้อมูลอัตโนมัติไปยังระบบคลาวด์...`;
+            }
+
+            const monthVal = document.getElementById('month-select').value;
+            const yearVal = document.getElementById('year-select').value;
+            const daysInMonth = new Date(parseInt(yearVal), parseInt(monthVal) + 1, 0).getDate();
+
+            let fullDataLog = {
+                password: "punpun", 
+                month: monthVal,
+                year: yearVal,
+                staffList: staffList,
+                lockedWeeksLog: lockedWeeksLog,
+                editingWeeksLog: editingWeeksLog,
+                otData: []
+            };
+
+            staffList.forEach((st, sIdx) => {
+                for (let d = 1; d <= daysInMonth; d++) {
+                    let bSel = document.getElementById(`ot-before-select-${sIdx}-${d}`);
+                    let aSel = document.getElementById(`ot-after-select-${sIdx}-${d}`);
+                    if (bSel || aSel) {
+                        fullDataLog.otData.push({
+                            sIdx: sIdx,
+                            day: d,
+                            before: bSel ? bSel.value : "0",
+                            after: aSel ? aSel.value : "0"
+                        });
+                    }
+                }
+            });
+
+            try {
+                await fetch(WEB_APP_URL, {
+                    method: "POST",
+                    headers: { "Content-Type": "text/plain;charset=utf-8" },
+                    body: JSON.stringify(fullDataLog)
+                });
+                
+                if (statusIndicator) {
+                    let now = new Date();
+                    let timeStr = now.getHours().toString().padStart(2, '0') + ":" + now.getMinutes().toString().padStart(2, '0') + ":" + now.getSeconds().toString().padStart(2, '0');
+                    statusIndicator.innerHTML = `<span class="inline-block w-2 h-2 rounded-full bg-emerald-500"></span> บันทึกอัตโนมัติสำเร็จล่าสุดเมื่อ ${timeStr}`;
+                }
+            } catch (error) {
+                console.error("Autosave Error: ", error);
+                if (statusIndicator) {
+                    statusIndicator.innerHTML = `<span class="inline-block w-2 h-2 rounded-full bg-red-500"></span> ระบบบันทึกขัดข้อง จะลองใหม่อีกครั้งใน 1 นาที`;
+                }
+            }
+        }
+
+        async function loadPreviousSavedData() {
+            const statusIndicator = document.getElementById('autosave-status');
+            if (statusIndicator) {
+                statusIndicator.innerHTML = `<span class="inline-block w-2 h-2 rounded-full bg-blue-500 animate-pulse"></span> กำลังดาวน์โหลดข้อมูลตารางล่าสุด...`;
+            }
+
+            try {
+                let response = await fetch(WEB_APP_URL);
+                let result = await response.json();
+
+                if (result.status === "success" && result.data) {
+                    if (result.data.staffList && result.data.staffList.length > 0) {
+                        staffList = result.data.staffList;
+                    }
+                    lockedWeeksLog = result.data.lockedWeeksLog || {};
+                    editingWeeksLog = result.data.editingWeeksLog || {};
+                    if (result.data.month) document.getElementById('month-select').value = result.data.month;
+                    if (result.data.year) document.getElementById('year-select').value = result.data.year;
+                    
+                    renderCalendar();
+
+                    if (result.data.otData && result.data.otData.length > 0) {
+                        result.data.otData.forEach(item => {
+                            let bSel = document.getElementById(`ot-before-select-${item.sIdx}-${item.day}`);
+                            let aSel = document.getElementById(`ot-after-select-${item.sIdx}-${item.day}`);
+                            if (bSel && item.before) bSel.value = item.before;
+                            if (aSel && item.after) aSel.value = item.after;
+                        });
+                    }
+
+                    autoGenerateMonth();
+
+                    if (statusIndicator) {
+                        statusIndicator.innerHTML = `<span class="inline-block w-2 h-2 rounded-full bg-emerald-500"></span> ซิงค์สถานะล่าสุดเรียบร้อยแล้ว`;
+                    }
+                } else {
+                    renderCalendar();
+                    if (statusIndicator) statusIndicator.innerHTML = `<span class="inline-block w-2 h-2 rounded-full bg-slate-400"></span> ไม่พบข้อมูลเดิม เริ่มต้นตารางใหม่`;
+                }
+            } catch (error) {
+                console.error("Load data error: ", error);
+                renderCalendar();
+                if (statusIndicator) statusIndicator.innerHTML = `<span class="inline-block w-2 h-2 rounded-full bg-red-400"></span> เชื่อมโยงข้อมูลล้มเหลว ใช้ฐานข้อมูลเครื่องหลัก`;
+            }
+            
+            setInterval(runAutosave, 60000);
+        }
+        // =====================================================================
+    </script>
+</body>
+</html>
