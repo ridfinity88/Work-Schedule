@@ -326,7 +326,7 @@
             delete editingWeeksLog[`${staffIdx}-${weekNum}`];
 
             if (currentWeekSum === 12) {
-                lockedWeeksLog[`${staffIdx}-${weekNum}`] = true;
+                lockedWeeksLog[`${staffIdx}-${wCount}`] = true;
                 lockWeekOtInputs(staffIdx, startDay, endDay);
             } else {
                 delete lockedWeeksLog[`${staffIdx}-${weekNum}`];
@@ -621,6 +621,22 @@
                         }
 
                         if (d === 2 && isDay1Off) {
+                            // ดึงค่ากะปัจจุบันที่เลือกเพื่อแสดงช่วงเวลา
+                            let chosenDay2Shift = savedDay2Value;
+                            let displayIcon = "☀️";
+                            let colorClass = "text-emerald-700 bg-emerald-50";
+
+                            if (chosenDay2Shift.startsWith("ดึก")) {
+                                displayIcon = "🌙";
+                                colorClass = "text-blue-700 bg-blue-50";
+                            } else if (chosenDay2Shift.startsWith("บ่าย")) {
+                                displayIcon = "⛅";
+                                colorClass = "text-amber-700 bg-amber-50";
+                            }
+
+                            let finalRangeStr = getShiftTimeRange(chosenDay2Shift, otBeforeVal, otAfterVal);
+
+                            // แก้ไข: แสดงข้อมูลช่วงเวลากะใต้กล่อง select ให้ครบถ้วนเหมือนวันปกติ
                             shiftArea.innerHTML = `
                                 <select onchange="autoGenerateMonth()" id="day2-select-${staffIdx}" class="w-full p-0.5 text-[11px] border border-blue-400 bg-white rounded font-bold text-center text-blue-700 focus:outline-none">
                                     <option value="ดึก1" ${savedDay2Value === 'ดึก1' ? 'selected' : ''}>🌙 ดึก1</option>
@@ -630,9 +646,10 @@
                                     <option value="เช้า1" ${savedDay2Value === 'เช้า1' ? 'selected' : ''}>☀️ เช้า1</option>
                                     <option value="เช้า2" ${savedDay2Value === 'เช้า2' ? 'selected' : ''}>☀️ เช้า2</option>
                                 </select>
+                                <div class="text-[9px] font-bold text-slate-500 tracking-tighter mt-0.5 bg-slate-100 rounded">${finalRangeStr}</div>
                             `;
-                            let chosenDay2Shift = document.getElementById(`day2-select-${staffIdx}`).value;
-                            currentShiftIdx = shiftCycle.indexOf(chosenDay2Shift);
+                            let updatedDay2Shift = document.getElementById(`day2-select-${staffIdx}`).value;
+                            currentShiftIdx = shiftCycle.indexOf(updatedDay2Shift);
                         } else {
                             let currentShiftName = shiftCycle[currentShiftIdx];
                             let displayIcon = "☀️";
